@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self';">
+  <title>When Retraining Hurts: Rolling-Window Concept Drift and Adaptation Economics</title>
+  <meta name="citation_title" content="When Retraining Hurts: Rolling-Window Concept Drift, Label-Delay Regimes, and Adaptation Economics in Production Machine Learning">
+  <meta name="citation_author" content="Lephoto, Mbesa">
+  <meta name="citation_publication_date" content="2026/12/25">
+  <meta name="citation_online_date" content="2026/12/25">
+  <meta name="citation_technical_report_institution" content="Eduvos, Johannesburg, South Africa">
+  <meta name="citation_pdf_url" content="https://ilikeapplesandbananas.github.io/rolling-drift-retraining-audit/paper.pdf">
+  <meta name="citation_abstract_html_url" content="https://ilikeapplesandbananas.github.io/rolling-drift-retraining-audit/">
+  <meta name="citation_fulltext_html_url" content="https://ilikeapplesandbananas.github.io/rolling-drift-retraining-audit/">
+  <meta name="citation_language" content="en">
+  <meta name="citation_keywords" content="Concept Drift, Rolling-Window Evaluation, Retraining Economics, Label Delay, Page-Hinkley, Production Machine Learning, Selective Prediction">
+  <meta name="citation_reference" content="citation_title=A Survey on Concept Drift Adaptation; citation_author=Gama, João and Žliobaitė, Indrė and Bifet, Albert and Pechenizkiy, Mykola and Bouchachia, Abdelhamid; citation_publication_date=2014; citation_journal_title=ACM Computing Surveys; citation_volume=46; citation_issue=4; citation_firstpage=1; citation_lastpage=37; citation_doi=10.1145/2523813;">
+  <meta name="citation_reference" content="citation_title=Learning Under Concept Drift: A Review; citation_author=Lu, Jie and Liu, Anjin and Dong, Fan and Gu, Feng and Gama, João and Zhang, Guangquan; citation_publication_date=2019; citation_journal_title=IEEE Transactions on Knowledge and Data Engineering; citation_volume=31; citation_issue=12; citation_firstpage=2346; citation_lastpage=2363; citation_doi=10.1109/TKDE.2018.2876857;">
+  <meta name="citation_reference" content="citation_title=Learning from Time-Changing Data with Adaptive Windowing; citation_author=Bifet, Albert and Gavaldà, Ricard; citation_publication_date=2007; citation_conference_title=Proceedings of the SIAM International Conference on Data Mining (SDM); citation_firstpage=443; citation_lastpage=448;">
+  <meta name="citation_reference" content="citation_title=Continuous Inspection Schemes; citation_author=Page, Ewan S.; citation_publication_date=1954; citation_journal_title=Biometrika; citation_volume=41; citation_issue=1/2; citation_firstpage=100; citation_lastpage=115;">
+  <meta name="citation_reference" content="citation_title=Learning Under Concept Drift: An Overview; citation_author=Žliobaitė, Indrė; citation_publication_date=2010; citation_journal_title=arXiv preprint arXiv:1010.4784; citation_arxiv_id=1010.4784;">
+  <meta name="citation_reference" content="citation_title=Challenges in Benchmarking Stream Learning Algorithms with Real-World Data; citation_author=Souza, Vinicius M. A. and dos Reis, Denis M. and Maletzke, Andre G. and Batista, Gustavo E. A. P. A.; citation_publication_date=2020; citation_journal_title=Data Mining and Knowledge Discovery; citation_volume=34; citation_issue=6; citation_firstpage=1805; citation_lastpage=1858; citation_doi=10.1007/s10618-020-00698-5;">
+  <meta name="citation_reference" content="citation_title=Adaptive Random Forests for Evolving Data Stream Classification; citation_author=Gomes, Heitor M. and Bifet, Albert and Read, Jesse and Barddal, Jean Paul and Enembreck, Fabrício and Pfahringer, Bernhard and Holmes, Geoff and Abdessalem, Talel; citation_publication_date=2017; citation_journal_title=Machine Learning; citation_volume=106; citation_issue=9; citation_firstpage=1469; citation_lastpage=1495; citation_doi=10.1007/s10994-017-5642-8;">
+  <meta name="citation_reference" content="citation_title=Dataset Shift in Machine Learning; citation_author=Quiñonero-Candela, Joaquin and Sugiyama, Masashi and Schwaighofer, Anton and Lawrence, Neil D.; citation_publication_date=2009; citation_conference_title=MIT Press;">
+  <meta name="citation_reference" content="citation_title=Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift; citation_author=Rabanser, Stephan and Günnemann, Stephan and Lipton, Zachary C.; citation_publication_date=2019; citation_conference_title=Advances in Neural Information Processing Systems (NeurIPS); citation_volume=32;">
+  <meta name="citation_reference" content="citation_title=Detecting and Correcting for Label Shift with Black Box Predictors; citation_author=Lipton, Zachary C. and Wang, Yu-Xiang and Smola, Alexander; citation_publication_date=2018; citation_conference_title=Proceedings of the International Conference on Machine Learning (ICML); citation_firstpage=3122; citation_lastpage=3130;">
+  <meta name="citation_reference" content="citation_title=Why Do Tree-Based Models Still Outperform Deep Learning on Typical Tabular Data?; citation_author=Grinsztajn, Leo and Oyallon, Edouard and Varoquaux, Gael; citation_publication_date=2022; citation_conference_title=Advances in Neural Information Processing Systems (NeurIPS); citation_volume=35;">
+  <meta name="citation_reference" content="citation_title=XGBoost: A Scalable Tree Boosting System; citation_author=Chen, Tianqi and Guestrin, Carlos; citation_publication_date=2016; citation_conference_title=Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining; citation_firstpage=785; citation_lastpage=794;">
+  <meta name="citation_reference" content="citation_title=Random Forests; citation_author=Breiman, Leo; citation_publication_date=2001; citation_journal_title=Machine Learning; citation_volume=45; citation_issue=1; citation_firstpage=5; citation_lastpage=32;">
+  <meta name="citation_reference" content="citation_title=Selective Classification for Deep Neural Networks; citation_author=Geifman, Yonatan and El-Yaniv, Ran; citation_publication_date=2017; citation_conference_title=Advances in Neural Information Processing Systems (NeurIPS); citation_volume=30;">
+  <meta name="citation_reference" content="citation_title=Splice-2 Comparative Evaluation: Electricity Pricing; citation_author=Harries, Michael; citation_publication_date=1999; citation_conference_title=University of New South Wales;">
+  <meta name="citation_reference" content="citation_title=Chemical Gas Sensor Drift Compensation Using Classifier Ensembles; citation_author=Vergara, Alexander and Vembu, Shankar and Ayhan, Tuba and Ryan, Margaret A. and Homer, Margie L. and Huerta, Ramón; citation_publication_date=2012; citation_journal_title=Sensors and Actuators B: Chemical; citation_volume=166; citation_firstpage=320; citation_lastpage=329;">
+  <meta name="citation_reference" content="citation_title=A Data-Driven Approach to Predict the Success of Bank Telemarketing; citation_author=Moro, Sérgio and Cortez, Paulo and Rita, Paulo; citation_publication_date=2014; citation_journal_title=Decision Support Systems; citation_volume=62; citation_firstpage=22; citation_lastpage=31;">
+  <meta name="citation_reference" content="citation_title=The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients; citation_author=Yeh, I-Cheng and Lien, Che-hui; citation_publication_date=2009; citation_journal_title=Expert Systems with Applications; citation_volume=36; citation_issue=2; citation_firstpage=2473; citation_lastpage=2480;">
+  <meta name="citation_reference" content="citation_title=Dominance Statistics: Ordinal Analyses to Answer Ordinal Questions; citation_author=Cliff, Norman; citation_publication_date=1993; citation_journal_title=Psychological Bulletin; citation_volume=114; citation_issue=3; citation_firstpage=494; citation_lastpage=509;">
+  <meta name="citation_reference" content="citation_title=Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing; citation_author=Benjamini, Yoav and Hochberg, Yosef; citation_publication_date=1995; citation_journal_title=Journal of the Royal Statistical Society: Series B (Methodological); citation_volume=57; citation_issue=1; citation_firstpage=289; citation_lastpage=300;">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container">
+      <div class="masthead-bar">
+        <span class="kicker">RESEARCH PREPRINT</span>
+        <span class="kicker-muted">DECEMBER 2026</span>
+      </div>
+      <div class="rule rule-accent"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="title-stack">
+          <h1 class="display-lead">When Retraining Hurts:</h1>
+          <p class="display-sub">Rolling-Window Concept Drift, Label-Delay Regimes, and Adaptation Economics in Production Machine Learning</p>
+        </div>
+
+        <div class="byline">
+          <div class="author-name">Mbesa Lephoto</div>
+          <div class="author-affil">BSc Information Technology (Software Engineering), Eduvos, Johannesburg, South Africa</div>
+          <div class="author-email"><a href="mailto:con-1522995-q3g8@vossie.net">con-1522995-q3g8@vossie.net</a></div>
+        </div>
+
+        <nav class="btn-row" aria-label="Project resources">
+          <a class="btn btn-outline" href="https://github.com/ilikeapplesandbananas/rolling-drift-retraining-audit" target="_blank" rel="noopener noreferrer">GitHub Repo &#8599;</a>
+          <a class="btn btn-wine" href="paper.pdf" target="_blank" rel="noopener noreferrer">Paper PDF &#8599;</a>
+          <a class="btn btn-outline" href="https://github.com/ilikeapplesandbananas/rolling-drift-retraining-audit/blob/main/data/processed/trajectory_summary.csv" target="_blank" rel="noopener noreferrer">Dataset &#8599;</a>
+          <a class="btn btn-outline" href="https://scholar.google.com/citations?user=VQpqvJ4AAAAJ&amp;hl=en" target="_blank" rel="noopener noreferrer">Google Scholar &#8599;</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="band" id="overview">
+      <div class="container">
+        <div class="rule rule-hairline"></div>
+        <div class="overview-grid">
+          <div class="overview-copy">
+            <div class="section-eyebrow">01 / THE STUDY</div>
+            <h2>Overview</h2>
+            <p>
+              Production machine learning teams often schedule retraining blindly under the assumption that fresher data always lowers error. This study conducts a strictly causal 60-step (virtual two-month) rolling-window replay spanning 7 ordered archival OpenML streams plus 1 stationary negative control (<code>credit-default</code>; 238,792 records total), 6 model families (<code>L2-LR</code>, <code>SGD-Online</code>, <code>RF</code>, <code>HistGBDT</code>, <code>XGBoost</code>, and PyTorch <code>TemporalMLP</code>), 7 retraining policies, and 4 label-arrival delays (0, 3, 7, and 14 steps), totaling 816 trajectories and 48,960 evaluations with per-process CPU timing.
+            </p>
+          </div>
+          <aside class="study-card" aria-label="Study design">
+            <div class="study-card-head">STUDY DESIGN</div>
+            <div class="rule rule-hairline"></div>
+            <div class="kv-row"><span>Protocol</span><strong>60 causal steps (25k cap)</strong></div>
+            <div class="rule rule-hairline"></div>
+            <div class="kv-row"><span>Datasets</span><strong>7 ordered + 1 control</strong></div>
+            <div class="rule rule-hairline"></div>
+            <div class="kv-row"><span>Models &amp; Policies</span><strong>6 families &times; 7 policies</strong></div>
+            <div class="rule rule-hairline"></div>
+            <div class="kv-row"><span>Evaluations</span><strong>816 trajectories / 48,960 steps</strong></div>
+            <div class="rule rule-hairline"></div>
+            <div class="kv-row"><span>Research Period</span><strong>Jun to Dec 2026 (6 mo)</strong></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="results">
+      <div class="container">
+        <div class="rule rule-hairline"></div>
+        <div class="section-body">
+          <div class="section-eyebrow">02 / RESULTS</div>
+          <h2>Key Empirical Findings</h2>
+          <div class="editorial-table-wrap">
+            <table class="editorial-table">
+              <thead>
+                <tr>
+                  <th class="col-dim">Dimension</th>
+                  <th class="col-res">Core Result</th>
+                  <th class="col-scope">Scope</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-alt">
+                  <td class="dim-cell">Expanding Beats Sliding &amp; Drift</td>
+                  <td class="res-cell"><strong>Expand-7d</strong> achieves the lowest pooled delay-zero NLL (<strong>0.4707</strong>, AUROC 0.8313, <strong>14.58% regret</strong>) vs. Frozen (<strong>0.5465</strong>, q<sub>BH</sub> = 0.00026) at <strong>4.62s mean (3.12s median) CPU update time</strong>. <strong>Drift-PH</strong> cuts compute to <strong>0.90s mean (0.34s median; 5.1&times; faster)</strong> with 4.12 retrains, trading accuracy (NLL 0.5171, q<sub>BH</sub> = 0.0085 vs. Expand-7d).</td>
+                  <td class="scope-cell">6 models &times; 8 datasets<br>48 runs/policy</td>
+                </tr>
+                <tr>
+                  <td class="dim-cell">When Retraining Hurts</td>
+                  <td class="res-cell">Adaptive retraining finishes worse than Frozen on <strong>28.47% of delay-zero trajectories</strong> and <strong>36.33% across all label-delay regimes</strong>. Excluding <code>SGD-Online</code> (5 batch families) or <code>credit-default</code> (7 ordered streams) preserves Expand-7d's #1 ranking (0.4692 and 0.4750 NLL).</td>
+                  <td class="scope-cell">816 total<br>60-step trajectories</td>
+                </tr>
+                <tr class="row-alt">
+                  <td class="dim-cell">Label-Delay Collapse</td>
+                  <td class="res-cell">Across 4 core production models (Frozen NLL 0.5582), <strong>only Expand-7d stays below Frozen across every delay</strong> (0d: 0.4755 to 14d: 0.5174). At delay 14, <strong>Slide-7d degrades to 0.5803 (65.62% regret)</strong> and Slide-14d hits 56.25% regret.</td>
+                  <td class="scope-cell">4 core models<br>0, 3, 7, 14 step delays</td>
+                </tr>
+                <tr>
+                  <td class="dim-cell">Streams vs. Stationary Control</td>
+                  <td class="res-cell">Drifting streams gain sharply (<code>electricity</code> +0.2443, <code>gas-drift</code> +0.2093, <code>bank-marketing</code> +0.1800), stationary control <code>credit-default</code> barely moves (+0.0068), and 117s <code>eeg-eye-state</code> favors Frozen (0.8153; Slide-14d +0.1612 worse than Expand-7d).</td>
+                  <td class="scope-cell">7 ordered +<br>1 stationary control</td>
+                </tr>
+                <tr class="row-alt">
+                  <td class="dim-cell">Weak Covariate Drift Alarms</td>
+                  <td class="res-cell">Unsupervised max numeric KS drift shows only a modest Spearman correlation of <strong>&rho; = +0.2174 (p = 3.7 &times; 10<sup>&minus;32</sup>)</strong> with daily Frozen NLL, confirming covariate alarms mispredict true error spikes.</td>
+                  <td class="scope-cell">Daily Frozen runs<br>2,880 evaluations</td>
+                </tr>
+                <tr>
+                  <td class="dim-cell">Friedman &amp; HC3 Regret Drivers</td>
+                  <td class="res-cell">At delay 0, stream-level Friedman tests are <strong>highly significant on all 4 metrics</strong> (NLL p = 0.00070, AUROC p = 0.0044, Brier p = 0.0086, ECE-10 p = 0.0078). HC3 OLS explains <strong>6.0% of variance in &Delta;NLL</strong> and <strong>6.1% in &Delta;Brier</strong>; tree ensembles/TemporalMLP reduce regret vs. <code>L2-LR</code> while Slide-7d raises it (+0.0770).</td>
+                  <td class="scope-cell">Friedman (N=8)<br>&amp; HC3 OLS</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="interactive">
+      <div class="container">
+        <div class="rule rule-hairline"></div>
+        <div class="section-body">
+          <div class="section-eyebrow">03 / INTERACTIVE EXPLORER</div>
+          <div class="section-head">
+            <div>
+              <h2>Policy Leaderboard, Figures &amp; Label-Delay Explorer</h2>
+              <p class="section-sub">Sort policies, filter scheduled versus drift-triggered rules, inspect all 6 figures, and scrub label arrival delay from 0 to 14 days.</p>
+            </div>
+            <div class="filter-group" role="group" aria-label="Policy type filter">
+              <button type="button" class="chip active" data-filter="All">All (7)</button>
+              <button type="button" class="chip" data-filter="Scheduled">Scheduled (4)</button>
+              <button type="button" class="chip" data-filter="Drift-Triggered">Drift-Triggered (2)</button>
+              <button type="button" class="chip" data-filter="Baseline">Baseline (1)</button>
+            </div>
+          </div>
+
+          <div class="editorial-table-wrap">
+            <table class="data-table" id="leaderboard-table">
+              <thead>
+                <tr>
+                  <th><button type="button" class="sort-btn" data-col="policy">Policy</button></th>
+                  <th>Type</th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="mean_auroc">AUROC</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="mean_nll">NLL</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="delta_nll_vs_frozen">&Delta;NLL</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="mean_brier">Brier</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="mean_risk_at_80">Risk@80</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="mean_retrains">Retrains</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="mean_retrain_sec">Update</button></th>
+                  <th class="num"><button type="button" class="sort-btn" data-col="regret_rate_pct">Regret %</button></th>
+                </tr>
+              </thead>
+              <tbody id="leaderboard-body"></tbody>
+            </table>
+          </div>
+          <p class="table-note">Pooled across 6 models and 8 real OpenML streams at delay 0 (48 trajectories per policy). <code>Update</code> measures incremental retraining time excluding the initial Day 0 fit (Frozen = 0.00s).</p>
+
+          <div class="sub-panel">
+            <h3>Empirical Figures</h3>
+            <div class="tab-bar" role="tablist" aria-label="Paper Figures">
+              <button type="button" class="tab-btn active" data-fig="fig1">Fig 1: 60-Day Curves</button>
+              <button type="button" class="tab-btn" data-fig="fig2">Fig 2: Compute Pareto</button>
+              <button type="button" class="tab-btn" data-fig="fig3">Fig 3: Slide vs. Expand</button>
+              <button type="button" class="tab-btn" data-fig="fig4">Fig 4: Label Delay</button>
+              <button type="button" class="tab-btn" data-fig="fig5">Fig 5: KS &amp; Risk@80</button>
+              <button type="button" class="tab-btn" data-fig="fig6">Fig 6: Predictors (HC3)</button>
+            </div>
+            <div class="figure-frame">
+              <img id="active-figure-img" src="figures/fig1_60day_drift_trajectories.png" alt="60-Day Rolling NLL and AUROC Trajectories">
+              <p id="active-figure-caption" class="figure-caption"></p>
+            </div>
+          </div>
+
+          <div class="sub-panel">
+            <h3>Label-Delay Stress Explorer (4 Core Production Models)</h3>
+            <div class="explorer-controls">
+              <div>
+                <strong>Frozen Core Baseline:</strong>
+                <span id="frozen-core-stats">AUROC 0.7822 &middot; NLL 0.5660 &middot; Brier 0.1693 &middot; Risk@80 20.2%</span>
+              </div>
+              <div class="slider-inline">
+                <label for="delay-slider">Label arrival delay: <strong id="delay-label">0 days (Immediate)</strong></label>
+                <input id="delay-slider" type="range" min="0" max="3" value="0" step="1">
+              </div>
+            </div>
+            <div class="editorial-table-wrap">
+              <table class="data-table" id="delay-table">
+                <thead>
+                  <tr>
+                    <th>Adaptive Policy</th>
+                    <th class="num">AUROC</th>
+                    <th class="num">NLL</th>
+                    <th class="num">&Delta;NLL vs. Frozen</th>
+                    <th class="num">Brier</th>
+                    <th class="num">Risk@80</th>
+                    <th class="num">Retrains</th>
+                    <th class="num">Regret %</th>
+                  </tr>
+                </thead>
+                <tbody id="delay-body"></tbody>
+              </table>
+            </div>
+            <p class="table-note">Pooled across <code>L2-LR</code>, <code>HistGBDT</code>, <code>XGBoost</code>, and <code>TemporalMLP</code> over all 8 streams (32 trajectories per cell). Positive &Delta;NLL indicates retraining hurts relative to the Frozen Day 0 model.</p>
+          </div>
+
+          <div class="sub-panel">
+            <h3>8-Stream Stratification Summary (Delay = 0)</h3>
+            <div class="editorial-table-wrap">
+              <table class="data-table" id="stream-table">
+                <thead>
+                  <tr>
+                    <th><button type="button" class="st-sort-btn" data-col="stream">Stream</button></th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="n_rows">Rows</button></th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="n_features">d</button></th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="mean_ks_drift">KS Drift</button></th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="frozen_nll">Frozen NLL</button></th>
+                    <th>Best Policy</th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="best_nll">Best NLL</button></th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="nll_gain">Gain</button></th>
+                    <th class="num"><button type="button" class="st-sort-btn" data-col="slide14_minus_expand7">Sl14&minus;Ex7</button></th>
+                  </tr>
+                </thead>
+                <tbody id="stream-body"></tbody>
+              </table>
+            </div>
+            <p class="table-note">Negative <code>Sl14&minus;Ex7</code> values indicate sliding 14-day windows outperform expanding 7-day retraining on that stream.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="materials">
+      <div class="container">
+        <div class="rule rule-hairline"></div>
+        <div class="materials-bar">
+          <div class="materials-copy">
+            <div class="section-eyebrow">04 / PUBLICATION MATERIALS</div>
+            <h2 class="materials-title">Full preprint</h2>
+            <p class="materials-sub">12 pages, with LaTeX source and a BibTeX bibliography.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-wine" href="paper.pdf" target="_blank" rel="noopener noreferrer">Paper PDF &#8599;</a>
+            <a class="btn btn-outline" href="paper.tex" target="_blank" rel="noopener noreferrer">LaTeX source &#8599;</a>
+            <a class="btn btn-outline" href="references.bib" target="_blank" rel="noopener noreferrer">BibTeX &#8599;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pub-footer">
+    <div class="container footer-bar">
+      <span>Mbesa Lephoto &middot; Eduvos, Johannesburg, South Africa</span>
+      <a href="https://github.com/ilikeapplesandbananas/rolling-drift-retraining-audit" target="_blank" rel="noopener noreferrer">GitHub repository &#8599;</a>
+    </div>
+  </footer>
+</body>
+</html>

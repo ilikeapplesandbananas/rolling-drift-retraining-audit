@@ -1,0 +1,327 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref,longtable}
+\pagestyle{plain}
+
+\title{When Retraining Hurts: Rolling-Window Concept Drift, Label-Delay Regimes, and Adaptation Economics in Production Machine Learning}
+\author{Mbesa Lephoto \\ BSc Information Technology (Software Engineering), Eduvos, Johannesburg, South Africa \\ \texttt{con-1522995-q3g8@vossie.net} \\ GitHub: \url{https://github.com/ilikeapplesandbananas/rolling-drift-retraining-audit}}
+\date{December 2026 (Research period: June to December 2026, 6 months)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Production machine learning systems are routinely retrained on fixed schedules under the assumption that fresher data always lowers error. We conduct a strictly causal 60-step (virtual two-month) rolling-window replay spanning 7 ordered archival OpenML streams plus 1 stationary negative control (credit-default; 238,792 records), 6 model families (L2-LR, SGD-Online, RF, HistGBDT, XGBoost, and PyTorch TemporalMLP), 7 retraining policies, and 4 label-arrival delays (0, 3, 7, and 14 steps), totaling 816 trajectories and 48,960 causal evaluations. Measuring per-process CPU time (immune to host sleep pauses; max single fit 5.38s), Expand-7d attains the lowest pooled mean daily NLL at zero delay (0.4707, AUROC 0.8313) versus Frozen (0.5465, AUROC 0.8188) at 4.62s mean (3.12s median) update CPU time. Drift-PH cuts update time to 0.90s mean (0.34s median; 5.1$\times$ faster than Expand-7d) with 4.12 retrains, trading accuracy (NLL 0.5171, $q_{\mathrm{BH}}=0.0085$ vs. Expand-7d). Across all delay-zero adaptive trajectories, retraining worsens NLL relative to Frozen in 28.47\% of cases (36.33\% across all label-delay regimes). Under 14-step label delay across 4 core model families, Slide-7d degrades NLL to 0.5803 (regret rate 65.62\%), whereas Expand-7d stays below Frozen (0.5174). Unsupervised KS drift correlates at $\rho$ = +0.2174 with daily Frozen NLL. Robust HC3 OLS explains 6.0\% of variance in $\Delta$NLL regret and 6.1\% in $\Delta$Brier regret.
+\end{abstract}
+
+\section{Introduction}
+Static splits overlook how operational streams shift over time \cite{gama2014survey,lu2019learning,quinonerocandela2009dataset}. We evaluate four research questions across 7 ordered archival OpenML streams plus 1 stationary control \cite{souza2020challenges,zliobaite2010learning} spanning a 60-step horizon and 48,960 causal evaluations: (RQ1) policy leaderboard and CPU compute economics, (RQ2) sliding versus expanding windows and model sensitivity, (RQ3) label-delay collapse at 3, 7, and 14 steps, and (RQ4) predictors of retraining regret.
+
+\section{Background and related work}
+Concept drift adaptation combines windowing and residual alarms such as Page-Hinkley \cite{page1954cusum} and ADWIN \cite{bifet2007adwin}, while dataset-shift audits warn that unsupervised detectors miss critical conditional changes \cite{rabanser2019failing,lipton2018detecting}. On tabular streams, tree ensembles \cite{grinsztajn2022tree,chen2016xgboost,breiman2001random} and streaming forests \cite{gomes2017arf} remain competitive alongside selective abstention \cite{geifman2017selective}. Our benchmark suite draws on electricity pricing \cite{harries1999elec2}, gas sensor drift \cite{vergara2012chemical}, bank telemarketing \cite{moro2014bank}, and credit default (stationary control) \cite{yeh2009credit} plus flight delays, bike demand (native hourly order, year dropped), 117-second EEG eye states, and NASA PHM turbofan run-to-failure cycles.
+
+\section{Experimental protocol and mathematical definitions}
+Each dataset reserves 20\% burn-in (Day 0) and splits the remaining 80\% into 60 consecutive evaluation steps (virtual operational days). Preprocessing fits strictly on each training slice (expanding buffers cap at 25,000 newest labeled rows, exceeding every burn-in; one-hot encoding caps at 16 categories). Compute uses \texttt{time.process\_time()} strictly around model fitting, excluding shared preprocessing caches. Slide-7d, Slide-14d, and Expand-7d share a matched 7-step cadence to isolate window width; Drift-PH resets all four state counters ($M_t, m_t, \bar{b}_t, n$) on alarm. Models evaluated are L2-LR, SGD-Online (invscaling rate, Day 0 warm-up, full multi-day \texttt{partial\_fit} updates), RF (60 trees, depth 12), HistGBDT (60 iterations, depth 6), XGBoost (60 trees, depth 5), and PyTorch TemporalMLP (width 48, 2 LayerNorm+SiLU+Dropout blocks, 5 epochs).
+\begin{equation}
+t_{\mathrm{avail}}(\mathrm{day}) = \mathrm{day} - 1 - d, \quad d \in \{0, 3, 7, 14\}
+\end{equation}
+\begin{equation}
+M_t = \sum_{j \le t} (b_j - \bar{b}_t - \delta), \quad m_t = \min_{j \le t} M_j, \quad \text{Alarm if } M_t - m_t > \lambda
+\end{equation}
+with $\delta = 0.005$, $\lambda = 0.08$, and 3-day cooldown for Drift-KS (KS $>$ 0.15) and Drift-PH.
+\begin{equation}
+\Delta \mathrm{NLL}_{s,m,p,d} = \overline{\mathrm{NLL}}_{s,m,p,d} - \overline{\mathrm{NLL}}_{s,m,\mathrm{Frozen},0}, \quad \mathrm{Regret} = \mathbf{1}[\Delta \mathrm{NLL} > 0]
+\end{equation}
+\begin{equation}
+\Delta L_{s,m,p,d} = \beta_0 + \mathbf{x}_{s,m,p,d}^{\top}\boldsymbol{\beta} + \varepsilon_{s,m,p,d}, \quad L \in \{\mathrm{NLL}, \mathrm{Brier}\}
+\end{equation}
+Group tests use Friedman omnibus tests, paired Wilcoxon signed-rank tests, Cliff's $\delta$ \cite{cliff1993dominance}, Benjamini-Hochberg FDR \cite{benjamini1995fdr}, and HC3 OLS.
+
+\section{Empirical results}
+\subsection{RQ1: Policy leaderboard and update compute economics}
+Table~\ref{tab:t1} reports delay-zero performance across all 7 policies (Figures~\ref{fig:f1} and \ref{fig:f2}). Measuring ongoing incremental CPU update time (excluding Day 0 fit, so Frozen is 0.00s; max single fit 5.38s), Expand-7d achieves mean NLL 0.4707 versus Frozen 0.5465 ($q_{\mathrm{BH}}=0.00026$) at 4.62s mean (3.12s median) update time, while Drift-PH uses 0.90s mean (0.34s median; 5.1$\times$ faster) at NLL 0.5171 ($q_{\mathrm{BH}}=0.0085$ vs. Expand-7d). Overall, 28.47\% of delay-zero adaptive trajectories exceed Frozen NLL.
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Pooled 60-day policy leaderboard at zero label delay (6 models $\times$ 8 streams). Update time excludes Day 0 fit.}
+\label{tab:t1}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Policy & AUROC & NLL & $\Delta$NLL & Brier & ECE-10 & Risk@80 & Retrains & Update & Regret \\
+\midrule
+Expand-7d & 0.8313 & 0.4707 & -0.0757 & 0.1508 & 0.1441 & 0.1798 & 8.00 & 4.62s & 14.58\% \\
+Expand-14d & 0.8258 & 0.4897 & -0.0568 & 0.1556 & 0.1495 & 0.1857 & 4.00 & 2.32s & 14.58\% \\
+Drift-KS & 0.8109 & 0.4912 & -0.0552 & 0.1499 & 0.1347 & 0.1718 & 18.88 & 4.12s & 29.17\% \\
+Slide-14d & 0.8162 & 0.5128 & -0.0336 & 0.1555 & 0.1446 & 0.1809 & 8.00 & 1.64s & 33.33\% \\
+Drift-PH & 0.8042 & 0.5171 & -0.0294 & 0.1576 & 0.1471 & 0.1844 & 4.12 & 0.90s & 33.33\% \\
+Slide-7d & 0.8196 & 0.5337 & -0.0128 & 0.1567 & 0.1472 & 0.1789 & 7.88 & 1.14s & 45.83\% \\
+Frozen & 0.8188 & 0.5465 & +0.0000 & 0.1678 & 0.1740 & 0.1978 & 0.00 & 0.00s & 0.00\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]\centering\includegraphics[width=0.98\linewidth]{../results/figures/fig1_60day_drift_trajectories.pdf}\caption{60-day rolling NLL and AUROC trajectories (delay = 0).}\label{fig:f1}\end{figure}
+\begin{figure}[h!]\centering\includegraphics[width=0.98\linewidth]{../results/figures/fig2_compute_accuracy_pareto.pdf}\caption{Warm-normalized compute cost versus mean NLL and retraining frequency.}\label{fig:f2}\end{figure}
+
+\subsection{RQ2: Sliding vs expanding windows and batch sensitivity}
+With warm-up and multi-day updates fixed, SGD-Online aligns closely with the 5 batch-trained families (Frozen NLL 0.5264 vs. 0.5086--0.6187). Across the 5 batch families alone, Expand-7d leads at NLL 0.4692 (AUROC 0.8344, 15.0\% regret), Drift-PH attains 0.5174 at 1.07s update time (32.50\% regret), and Slide-7d sits at 0.5398 (50.00\% regret) versus Frozen (0.5505). Excluding the stationary control \texttt{credit-default} (7 ordered streams) leaves the ranking unchanged (Expand-7d 0.4750, Drift-PH 0.5271, Frozen 0.5606). See Tables~\ref{tab:t2} and \ref{tab:t4} and Figure~\ref{fig:f3}.
+
+\begin{longtable}{llrrrrrrr}
+\caption{Per-model adaptation matrix at zero label delay (8 streams per cell).}\label{tab:t2}\\
+\toprule
+Model & Policy & AUROC & NLL & $\Delta$NLL & Brier & Update & Retrains & Regret \\
+\midrule
+\endfirsthead
+\toprule
+Model & Policy & AUROC & NLL & $\Delta$NLL & Brier & Update & Retrains & Regret \\
+\midrule
+\endhead
+L2-LR & Frozen & 0.8251 & 0.5476 & +0.0000 & 0.1763 & 0.00s & 0.00 & 0.00\% \\
+L2-LR & Expand-14d & 0.8097 & 0.5283 & -0.0194 & 0.1675 & 0.37s & 4.00 & 25.00\% \\
+L2-LR & Expand-7d & 0.8191 & 0.5018 & -0.0459 & 0.1608 & 0.62s & 8.00 & 25.00\% \\
+L2-LR & Slide-14d & 0.8029 & 0.6152 & +0.0675 & 0.1711 & 0.13s & 8.00 & 62.50\% \\
+L2-LR & Slide-7d & 0.8172 & 0.6411 & +0.0934 & 0.1699 & 0.09s & 7.88 & 62.50\% \\
+L2-LR & Drift-KS & 0.7989 & 0.5525 & +0.0049 & 0.1596 & 0.24s & 18.88 & 50.00\% \\
+L2-LR & Drift-PH & 0.7904 & 0.5937 & +0.0460 & 0.1659 & 0.06s & 4.38 & 50.00\% \\
+SGD-Online & Frozen & 0.8177 & 0.5264 & +0.0000 & 0.1750 & 0.00s & 0.00 & 0.00\% \\
+SGD-Online & Expand-14d & 0.8104 & 0.4902 & -0.0362 & 0.1630 & 0.23s & 4.00 & 12.50\% \\
+SGD-Online & Expand-7d & 0.8157 & 0.4785 & -0.0480 & 0.1592 & 0.51s & 8.00 & 12.50\% \\
+SGD-Online & Slide-14d & 0.8094 & 0.5039 & -0.0226 & 0.1613 & 0.05s & 8.00 & 25.00\% \\
+SGD-Online & Slide-7d & 0.8096 & 0.5032 & -0.0232 & 0.1610 & 0.03s & 7.88 & 25.00\% \\
+SGD-Online & Drift-KS & 0.8089 & 0.5096 & -0.0168 & 0.1621 & 0.06s & 18.88 & 25.00\% \\
+SGD-Online & Drift-PH & 0.8084 & 0.5156 & -0.0109 & 0.1674 & 0.04s & 4.12 & 37.50\% \\
+RF & Frozen & 0.8113 & 0.5195 & +0.0000 & 0.1624 & 0.00s & 0.00 & 0.00\% \\
+RF & Expand-14d & 0.8323 & 0.4536 & -0.0659 & 0.1449 & 6.15s & 4.00 & 12.50\% \\
+RF & Expand-7d & 0.8359 & 0.4437 & -0.0757 & 0.1417 & 12.55s & 8.00 & 12.50\% \\
+RF & Slide-14d & 0.8240 & 0.4616 & -0.0579 & 0.1428 & 3.49s & 8.00 & 37.50\% \\
+RF & Slide-7d & 0.8282 & 0.4700 & -0.0494 & 0.1444 & 2.35s & 7.88 & 37.50\% \\
+RF & Drift-KS & 0.8137 & 0.4447 & -0.0748 & 0.1383 & 9.87s & 18.88 & 25.00\% \\
+RF & Drift-PH & 0.8057 & 0.4608 & -0.0586 & 0.1454 & 1.96s & 3.75 & 25.00\% \\
+HistGBDT & Frozen & 0.8215 & 0.6187 & +0.0000 & 0.1667 & 0.00s & 0.00 & 0.00\% \\
+HistGBDT & Expand-14d & 0.8340 & 0.5043 & -0.1144 & 0.1535 & 2.68s & 4.00 & 12.50\% \\
+HistGBDT & Expand-7d & 0.8382 & 0.4728 & -0.1459 & 0.1465 & 5.61s & 8.00 & 12.50\% \\
+HistGBDT & Slide-14d & 0.8215 & 0.5396 & -0.0791 & 0.1539 & 2.67s & 8.00 & 25.00\% \\
+HistGBDT & Slide-7d & 0.8173 & 0.5908 & -0.0280 & 0.1569 & 2.24s & 7.88 & 50.00\% \\
+HistGBDT & Drift-KS & 0.8186 & 0.5186 & -0.1001 & 0.1483 & 6.46s & 18.88 & 25.00\% \\
+HistGBDT & Drift-PH & 0.8133 & 0.5457 & -0.0730 & 0.1539 & 1.54s & 4.38 & 25.00\% \\
+XGBoost & Frozen & 0.8279 & 0.5578 & +0.0000 & 0.1616 & 0.00s & 0.00 & 0.00\% \\
+XGBoost & Expand-14d & 0.8378 & 0.4783 & -0.0795 & 0.1494 & 2.14s & 4.00 & 12.50\% \\
+XGBoost & Expand-7d & 0.8411 & 0.4544 & -0.1034 & 0.1437 & 3.84s & 8.00 & 12.50\% \\
+XGBoost & Slide-14d & 0.8325 & 0.4884 & -0.0694 & 0.1494 & 2.02s & 8.00 & 25.00\% \\
+XGBoost & Slide-7d & 0.8333 & 0.5192 & -0.0386 & 0.1508 & 1.31s & 7.88 & 50.00\% \\
+XGBoost & Drift-KS & 0.8252 & 0.4697 & -0.0882 & 0.1435 & 4.50s & 18.88 & 25.00\% \\
+XGBoost & Drift-PH & 0.8181 & 0.5012 & -0.0566 & 0.1518 & 1.10s & 3.88 & 25.00\% \\
+TemporalMLP & Frozen & 0.8091 & 0.5086 & +0.0000 & 0.1649 & 0.00s & 0.00 & 0.00\% \\
+TemporalMLP & Expand-14d & 0.8309 & 0.4833 & -0.0253 & 0.1554 & 2.37s & 4.00 & 12.50\% \\
+TemporalMLP & Expand-7d & 0.8376 & 0.4732 & -0.0354 & 0.1530 & 4.56s & 8.00 & 12.50\% \\
+TemporalMLP & Slide-14d & 0.8068 & 0.4684 & -0.0402 & 0.1546 & 1.47s & 8.00 & 25.00\% \\
+TemporalMLP & Slide-7d & 0.8121 & 0.4778 & -0.0308 & 0.1573 & 0.84s & 7.88 & 50.00\% \\
+TemporalMLP & Drift-KS & 0.8005 & 0.4523 & -0.0564 & 0.1476 & 3.62s & 18.88 & 25.00\% \\
+TemporalMLP & Drift-PH & 0.7896 & 0.4856 & -0.0231 & 0.1610 & 0.71s & 4.25 & 37.50\% \\
+\bottomrule
+\end{longtable}
+
+\begin{figure}[h!]\centering\includegraphics[width=0.98\linewidth]{../results/figures/fig3_sliding_vs_expanding.pdf}\caption{Per-stream NLL dumbbell and Model $\times$ Policy heatmap.}\label{fig:f3}\end{figure}
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Stream-level characteristics and adaptation outcomes at delay 0.}
+\label{tab:t4}
+\begin{tabular}{lrrrrrlrrr}
+\toprule
+Stream & Rows & Day Sz. & $d$ & KS Drift & Frozen NLL & Best Policy & Best NLL & Gain & Sl14$-$Ex7 \\
+\midrule
+electricity & 45,312 & 604 & 7 & 0.722 & 0.7969 & Drift-KS & 0.5526 & +0.2443 & +0.0224 \\
+gas-drift & 13,910 & 185 & 128 & 0.672 & 0.3712 & Expand-7d & 0.1620 & +0.2093 & +0.0852 \\
+bank-marketing & 45,211 & 603 & 16 & 0.532 & 0.4975 & Drift-KS & 0.3175 & +0.1800 & -0.0039 \\
+airlines & 36,000 & 480 & 7 & 0.963 & 0.7318 & Expand-7d & 0.6000 & +0.1318 & +0.0255 \\
+bike-sharing & 17,379 & 232 & 11 & 0.921 & 0.3322 & Drift-KS & 0.2786 & +0.0536 & +0.0219 \\
+nasa-phm & 36,000 & 480 & 21 & 0.290 & 0.3794 & Expand-14d & 0.3725 & +0.0069 & +0.0204 \\
+credit-default & 30,000 & 400 & 23 & 0.294 & 0.4473 & Expand-7d & 0.4405 & +0.0068 & +0.0040 \\
+eeg-eye-state & 14,980 & 200 & 14 & 0.748 & 0.8153 & Frozen & 0.8153 & +0.0000 & +0.1612 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ3: Label-delay collapse and temporal phases}
+Under 14-day label delay across 4 core models (Frozen core NLL 0.5582), Slide-7d reaches NLL 0.5803 (regret rate 65.62\%), compared with Expand-7d at 0.5174 (Table~\ref{tab:t3}, Figure~\ref{fig:f4}). Table~\ref{tab:t5} lists temporal decay across 15-day phases.
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Label-delay stress matrix across 4 core models and 8 streams.}
+\label{tab:t3}
+\begin{tabular}{rlrrrrrrr}
+\toprule
+Delay & Policy & AUROC & NLL & $\Delta$NLL & Brier & Risk@80 & Retrains & Regret \\
+\midrule
+0 & Expand-7d & 0.8340 & 0.4755 & -0.0827 & 0.1510 & 0.1779 & 8.00 & 15.62\% \\
+0 & Slide-14d & 0.8159 & 0.5279 & -0.0303 & 0.1572 & 0.1802 & 8.00 & 34.38\% \\
+0 & Slide-7d & 0.8200 & 0.5572 & -0.0010 & 0.1587 & 0.1786 & 7.88 & 53.12\% \\
+0 & Drift-KS & 0.8108 & 0.4983 & -0.0599 & 0.1497 & 0.1679 & 18.88 & 31.25\% \\
+0 & Drift-PH & 0.8028 & 0.5315 & -0.0267 & 0.1582 & 0.1811 & 4.22 & 34.38\% \\
+3 & Expand-7d & 0.8246 & 0.4946 & -0.0636 & 0.1584 & 0.1891 & 8.00 & 12.50\% \\
+3 & Slide-14d & 0.8020 & 0.5763 & +0.0181 & 0.1688 & 0.1936 & 8.00 & 40.62\% \\
+3 & Slide-7d & 0.8003 & 0.6622 & +0.1040 & 0.1816 & 0.2092 & 7.88 & 56.25\% \\
+3 & Drift-KS & 0.8045 & 0.5600 & +0.0018 & 0.1625 & 0.1827 & 18.00 & 40.62\% \\
+3 & Drift-PH & 0.8060 & 0.5532 & -0.0050 & 0.1637 & 0.1859 & 3.62 & 31.25\% \\
+7 & Expand-7d & 0.8296 & 0.5058 & -0.0524 & 0.1589 & 0.1881 & 7.00 & 21.88\% \\
+7 & Slide-14d & 0.8068 & 0.5635 & +0.0053 & 0.1672 & 0.1932 & 7.00 & 46.88\% \\
+7 & Slide-7d & 0.8019 & 0.6135 & +0.0553 & 0.1751 & 0.2034 & 6.88 & 56.25\% \\
+7 & Drift-KS & 0.8092 & 0.5663 & +0.0081 & 0.1671 & 0.1925 & 17.12 & 46.88\% \\
+7 & Drift-PH & 0.8108 & 0.5592 & +0.0009 & 0.1671 & 0.1932 & 3.84 & 40.62\% \\
+14 & Expand-7d & 0.8253 & 0.5174 & -0.0408 & 0.1595 & 0.1881 & 6.00 & 12.50\% \\
+14 & Slide-14d & 0.8092 & 0.5773 & +0.0191 & 0.1724 & 0.2006 & 6.00 & 56.25\% \\
+14 & Slide-7d & 0.8070 & 0.5803 & +0.0221 & 0.1692 & 0.1938 & 5.88 & 65.62\% \\
+14 & Drift-KS & 0.8156 & 0.5600 & +0.0018 & 0.1685 & 0.1955 & 14.62 & 53.12\% \\
+14 & Drift-PH & 0.8220 & 0.5653 & +0.0071 & 0.1692 & 0.1943 & 3.44 & 34.38\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]\centering\includegraphics[width=0.98\linewidth]{../results/figures/fig4_label_delay_collapse.pdf}\caption{Label-delay NLL impact and regret rate curves.}\label{fig:f4}\end{figure}
+
+\begin{longtable}{llrrrr}
+\caption{Temporal phase breakdown across two-month horizon (delay = 0).}\label{tab:t5}\\
+\toprule
+Policy & Phase & Mean NLL & Mean AUROC & Mean Brier & Mean ECE-10 \\
+\midrule
+\endfirsthead
+\toprule
+Policy & Phase & Mean NLL & Mean AUROC & Mean Brier & Mean ECE-10 \\
+\midrule
+\endhead
+Frozen & Days 1-15 & 0.4492 & 0.8603 & 0.1477 & 0.1433 \\
+Frozen & Days 16-30 & 0.5258 & 0.8360 & 0.1638 & 0.1727 \\
+Frozen & Days 31-45 & 0.5954 & 0.8136 & 0.1773 & 0.1893 \\
+Frozen & Days 46-60 & 0.6154 & 0.8131 & 0.1824 & 0.1907 \\
+Expand-14d & Days 1-15 & 0.4419 & 0.8650 & 0.1455 & 0.1406 \\
+Expand-14d & Days 16-30 & 0.4806 & 0.8335 & 0.1478 & 0.1462 \\
+Expand-14d & Days 31-45 & 0.5714 & 0.8255 & 0.1793 & 0.1677 \\
+Expand-14d & Days 46-60 & 0.4647 & 0.8295 & 0.1497 & 0.1436 \\
+Expand-7d & Days 1-15 & 0.4398 & 0.8667 & 0.1440 & 0.1369 \\
+Expand-7d & Days 16-30 & 0.4520 & 0.8436 & 0.1424 & 0.1419 \\
+Expand-7d & Days 31-45 & 0.5394 & 0.8310 & 0.1709 & 0.1591 \\
+Expand-7d & Days 46-60 & 0.4518 & 0.8328 & 0.1460 & 0.1383 \\
+Slide-14d & Days 1-15 & 0.4765 & 0.8577 & 0.1483 & 0.1404 \\
+Slide-14d & Days 16-30 & 0.5035 & 0.8337 & 0.1570 & 0.1560 \\
+Slide-14d & Days 31-45 & 0.6196 & 0.8228 & 0.1794 & 0.1662 \\
+Slide-14d & Days 46-60 & 0.4517 & 0.8212 & 0.1374 & 0.1157 \\
+Slide-7d & Days 1-15 & 0.4707 & 0.8597 & 0.1462 & 0.1381 \\
+Slide-7d & Days 16-30 & 0.5798 & 0.8299 & 0.1651 & 0.1621 \\
+Slide-7d & Days 31-45 & 0.5668 & 0.8149 & 0.1656 & 0.1538 \\
+Slide-7d & Days 46-60 & 0.5174 & 0.8217 & 0.1500 & 0.1347 \\
+Drift-KS & Days 1-15 & 0.4916 & 0.8564 & 0.1491 & 0.1357 \\
+Drift-KS & Days 16-30 & 0.4478 & 0.8399 & 0.1399 & 0.1305 \\
+Drift-KS & Days 31-45 & 0.5799 & 0.8253 & 0.1739 & 0.1595 \\
+Drift-KS & Days 46-60 & 0.4455 & 0.8204 & 0.1367 & 0.1130 \\
+Drift-PH & Days 1-15 & 0.4973 & 0.8494 & 0.1516 & 0.1419 \\
+Drift-PH & Days 16-30 & 0.4734 & 0.8358 & 0.1487 & 0.1443 \\
+Drift-PH & Days 31-45 & 0.6421 & 0.8182 & 0.1848 & 0.1766 \\
+Drift-PH & Days 46-60 & 0.4555 & 0.8138 & 0.1452 & 0.1257 \\
+\bottomrule
+\end{longtable}
+
+\subsection{RQ4: Unsupervised drift signals, tests, and predictors of regret}
+Across all 2,880 unclipped daily Frozen evaluations, unsupervised KS drift correlates at $\rho$ = +0.2174 with daily Frozen NLL (Figure~\ref{fig:f5}). Stream-block Friedman tests ($N=8$, Table~\ref{tab:t6}) confirm significance for Brier ($p=0.0471$), ECE-10 ($p=0.0035$), and Delay-14d NLL ($p=0.0073$), while Delay-0 NLL is marginal ($p=0.0644$). Table~\ref{tab:t7} reports paired Wilcoxon tests. HC3 OLS explains 6.0\% of variance in $\Delta$NLL and 6.1\% in $\Delta$Brier (Figure~\ref{fig:f6}, Table~\ref{tab:ta1}).
+
+\begin{figure}[h!]\centering\includegraphics[width=0.98\linewidth]{../results/figures/fig5_drift_triggers_and_abstention.pdf}\caption{KS drift correlation (clipped at NLL 2.5) and selective Risk@80\%.}\label{fig:f5}\end{figure}
+\begin{figure}[h!]\centering\includegraphics[width=0.98\linewidth]{../results/figures/fig6_regret_predictors.pdf}\caption{Standardized HC3 OLS regret predictors.}\label{fig:f6}\end{figure}
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Friedman omnibus rank tests across stream-level blocks.}
+\label{tab:t6}
+\begin{tabular}{lllrrr}
+\toprule
+Test & Regime & Metric & Blocks & $\chi^2_F$ & $p$-value \\
+\midrule
+Friedman (7 Policies) & Delay=0 & nll & 8 & 23.315 & 0.0007 \\
+Friedman (7 Policies) & Delay=0 & auroc & 8 & 18.886 & 0.0044 \\
+Friedman (7 Policies) & Delay=0 & brier & 8 & 17.195 & 0.0086 \\
+Friedman (7 Policies) & Delay=0 & ece\_10 & 8 & 17.436 & 0.0078 \\
+Friedman (6 Models) & Delay=0 & nll & 8 & 10.714 & 0.0573 \\
+Friedman (6 Models) & Delay=0 & auroc & 8 & 7.714 & 0.1727 \\
+Friedman (6 Models) & Delay=0 & brier & 8 & 9.857 & 0.0794 \\
+Friedman (6 Models) & Delay=0 & ece\_10 & 8 & 21.929 & 0.0005 \\
+Friedman (5 Adaptive Policies) & Delay=14d & nll & 8 & 10.800 & 0.0289 \\
+Friedman (5 Adaptive Policies) & Delay=14d & auroc & 8 & 23.700 & $9.2 \times 10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h!]
+\centering\footnotesize
+\caption{Paired Wilcoxon signed-rank tests across 48 stream $\times$ model pairs at delay 0.}
+\label{tab:t7}
+\begin{tabular}{lllrrrrr}
+\toprule
+Regime & Metric & Comparison & Base & Alt. & Diff. & Cliff's $\delta$ & $q_{\mathrm{BH}}$ \\
+\midrule
+Delay=0 & nll & Expand-14d vs Frozen & 0.5465 & 0.4897 & -0.0568 & -0.223 & 0.0009 \\
+Delay=0 & auroc & Expand-14d vs Frozen & 0.8188 & 0.8258 & +0.0071 & +0.069 & 0.0007 \\
+Delay=0 & nll & Expand-7d vs Frozen & 0.5465 & 0.4707 & -0.0757 & -0.248 & 0.0003 \\
+Delay=0 & auroc & Expand-7d vs Frozen & 0.8188 & 0.8313 & +0.0125 & +0.096 & 0.0002 \\
+Delay=0 & nll & Slide-14d vs Frozen & 0.5465 & 0.5128 & -0.0336 & -0.156 & 0.1194 \\
+Delay=0 & auroc & Slide-14d vs Frozen & 0.8188 & 0.8162 & -0.0026 & +0.006 & 0.6841 \\
+Delay=0 & nll & Slide-7d vs Frozen & 0.5465 & 0.5337 & -0.0128 & -0.077 & 0.2933 \\
+Delay=0 & auroc & Slide-7d vs Frozen & 0.8188 & 0.8196 & +0.0008 & +0.000 & 0.7249 \\
+Delay=0 & nll & Drift-KS vs Frozen & 0.5465 & 0.4912 & -0.0552 & -0.214 & 0.0110 \\
+Delay=0 & auroc & Drift-KS vs Frozen & 0.8188 & 0.8109 & -0.0078 & +0.024 & 0.2602 \\
+Delay=0 & nll & Drift-PH vs Frozen & 0.5465 & 0.5171 & -0.0294 & -0.176 & 0.0881 \\
+Delay=0 & auroc & Drift-PH vs Frozen & 0.8188 & 0.8042 & -0.0145 & -0.008 & 0.8955 \\
+Delay=0 & nll & Slide-14d vs Expand-7d & 0.4707 & 0.5128 & +0.0421 & +0.091 & 0.0082 \\
+Delay=0 & nll & Drift-PH vs Expand-7d & 0.4707 & 0.5171 & +0.0464 & +0.093 & 0.0085 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, limitations, and conclusion}
+Blind scheduled retraining hurts on 28.47\% of delay-zero trajectories and 36.33\% across all label-delay regimes. Pairing expanding buffers under high label latency with residual drift alarms and selective abstention protects production systems far better than aggressive short-window schedules. Limitations include heterogeneous native time spans (117s EEG, non-monotonic electricity dates, cross-sectional stationary control \texttt{credit-default}), capped expanding buffers (25,000 rows), single seed (\texttt{SEED=42}), and pooled 48-pair Wilcoxon comparisons across 6 correlated models (stream-level Friedman tests in Table~\ref{tab:t6} remain the conservative omnibus check, all $p < 0.009$ at delay 0). Code and data: \url{https://github.com/ilikeapplesandbananas/rolling-drift-retraining-audit}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\appendix
+\section{HC3 robust regression estimates}
+\begin{longtable}{llrrrrr}
+\caption{Full HC3 robust OLS estimates predicting retraining regret ($\Delta$NLL and $\Delta$Brier).}\label{tab:ta1}\\
+\toprule
+Outcome & Predictor & $\beta$ & SE$_{\mathrm{HC3}}$ & 95\% CI & $t$ & $q_{\mathrm{BH}}$ \\
+\midrule
+\endfirsthead
+\toprule
+Outcome & Predictor & $\beta$ & SE$_{\mathrm{HC3}}$ & 95\% CI & $t$ & $q_{\mathrm{BH}}$ \\
+\midrule
+\endhead
+Delta NLL & KS Drift (std) & +0.0063 & 0.0068 & [-0.0071, +0.0196] & +0.92 & 0.4508 \\
+Delta NLL & |Base-Rate Shift| (std) & -0.0035 & 0.0060 & [-0.0152, +0.0081] & -0.59 & 0.5523 \\
+Delta NLL & Label Delay Days (std) & +0.0111 & 0.0068 & [-0.0023, +0.0245] & +1.63 & 0.1811 \\
+Delta NLL & log(1 + Features) (std) & +0.0142 & 0.0057 & [+0.0031, +0.0254] & +2.51 & 0.0290 \\
+Delta NLL & Model: SGD-Online (vs L2-LR) & -0.0786 & 0.0288 & [-0.1352, -0.0220] & -2.73 & 0.0183 \\
+Delta NLL & Model: RF (vs L2-LR) & -0.1157 & 0.0319 & [-0.1783, -0.0532] & -3.63 & 0.0011 \\
+Delta NLL & Model: HistGBDT (vs L2-LR) & -0.1137 & 0.0275 & [-0.1677, -0.0596] & -4.13 & 0.0003 \\
+Delta NLL & Model: XGBoost (vs L2-LR) & -0.1075 & 0.0248 & [-0.1561, -0.0589] & -4.34 & 0.0002 \\
+Delta NLL & Model: TemporalMLP (vs L2-LR) & -0.0847 & 0.0220 & [-0.1280, -0.0415] & -3.85 & 0.0006 \\
+Delta NLL & Policy: Expand-7d (vs Expand-14d) & -0.0190 & 0.0267 & [-0.0715, +0.0334] & -0.71 & 0.5128 \\
+Delta NLL & Policy: Slide-14d (vs Expand-14d) & +0.0392 & 0.0288 & [-0.0173, +0.0958] & +1.36 & 0.2703 \\
+Delta NLL & Policy: Slide-7d (vs Expand-14d) & +0.0770 & 0.0329 & [+0.0125, +0.1415] & +2.34 & 0.0389 \\
+Delta NLL & Policy: Drift-KS (vs Expand-14d) & +0.0253 & 0.0291 & [-0.0320, +0.0825] & +0.87 & 0.4508 \\
+Delta NLL & Policy: Drift-PH (vs Expand-14d) & +0.0327 & 0.0292 & [-0.0247, +0.0900] & +1.12 & 0.3693 \\
+Delta Brier & KS Drift (std) & -0.0080 & 0.0015 & [-0.0110, -0.0050] & -5.25 & $2.7 \times 10^{-6}$ \\
+Delta Brier & |Base-Rate Shift| (std) & +0.0044 & 0.0013 & [+0.0018, +0.0070] & +3.37 & 0.0037 \\
+Delta Brier & Label Delay Days (std) & +0.0042 & 0.0012 & [+0.0019, +0.0065] & +3.58 & 0.0025 \\
+Delta Brier & log(1 + Features) (std) & -0.0029 & 0.0012 & [-0.0053, -0.0006] & -2.44 & 0.0522 \\
+Delta Brier & Model: SGD-Online (vs L2-LR) & -0.0060 & 0.0062 & [-0.0181, +0.0061] & -0.97 & 0.6638 \\
+Delta Brier & Model: RF (vs L2-LR) & -0.0132 & 0.0059 & [-0.0247, -0.0017] & -2.25 & 0.0691 \\
+Delta Brier & Model: HistGBDT (vs L2-LR) & -0.0028 & 0.0039 & [-0.0105, +0.0049] & -0.72 & 0.6963 \\
+Delta Brier & Model: XGBoost (vs L2-LR) & -0.0026 & 0.0039 & [-0.0103, +0.0050] & -0.68 & 0.6963 \\
+Delta Brier & Model: TemporalMLP (vs L2-LR) & -0.0013 & 0.0041 & [-0.0094, +0.0068] & -0.30 & 0.8868 \\
+Delta Brier & Policy: Expand-7d (vs Expand-14d) & -0.0052 & 0.0064 & [-0.0177, +0.0074] & -0.81 & 0.6963 \\
+Delta Brier & Policy: Slide-14d (vs Expand-14d) & +0.0035 & 0.0062 & [-0.0087, +0.0156] & +0.56 & 0.7341 \\
+Delta Brier & Policy: Slide-7d (vs Expand-14d) & +0.0079 & 0.0064 & [-0.0048, +0.0205] & +1.22 & 0.5176 \\
+Delta Brier & Policy: Drift-KS (vs Expand-14d) & -0.0008 & 0.0062 & [-0.0129, +0.0113] & -0.13 & 0.8972 \\
+Delta Brier & Policy: Drift-PH (vs Expand-14d) & +0.0013 & 0.0062 & [-0.0108, +0.0134] & +0.21 & 0.8964 \\
+\bottomrule
+\end{longtable}
+
+\end{document}
