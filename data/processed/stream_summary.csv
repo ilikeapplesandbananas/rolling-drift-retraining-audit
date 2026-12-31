@@ -1,0 +1,9 @@
+stream,openml_id,stream_role,native_span,n_rows,burn_in_rows,avg_day_rows,n_features,n_numeric,n_categorical,burn_pos_rate,eval_pos_rate,base_rate_shift
+electricity,151,ordered_stream,"2.5 years (45,312 half-hour ticks; non-monotonic date field noted)",45312,9062,604,7,6,1,0.425,0.4244,-0.0005
+airlines,1169,ordered_stream,"Sequential flight-schedule slice (36,000 flights)",36000,7200,480,7,3,4,0.3749,0.3812,0.0064
+bike-sharing,42712,ordered_stream,"2 years (17,379 hourly records, native order)",17379,3475,232,11,7,4,0.4999,0.6989,0.199
+bank-marketing,1461,ordered_stream,"2.5 years (45,211 campaign calls)",45211,9042,603,16,7,9,0.0336,0.1378,0.1042
+gas-drift,1476,ordered_stream,"36 months (13,910 sensor readings)",13910,2782,185,128,128,0,0.5647,0.4997,-0.065
+eeg-eye-state,1471,ordered_stream,"117 seconds (14,980 continuous EEG samples)",14980,2996,200,14,14,0,0.4903,0.4384,-0.0519
+nasa-phm,42821,ordered_stream,"Run-to-failure turbofan cycles (36,000 engine cycles)",36000,7200,480,21,21,0,0.5003,0.5132,0.013
+credit-default,42477,stationary_control,"Cross-sectional negative control (30,000 clients, no timestamps)",30000,6000,400,23,23,0,0.2188,0.2218,0.003
