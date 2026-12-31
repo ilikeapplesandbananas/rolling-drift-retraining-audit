@@ -1,0 +1,11 @@
+test_type,regime,metric,n_blocks,statistic,p_raw
+Friedman (7 Policies),Delay=0,nll,8,23.315,0.0006974296694274884
+Friedman (7 Policies),Delay=0,auroc,8,18.886,0.004360722489670355
+Friedman (7 Policies),Delay=0,brier,8,17.195,0.008593943842635489
+Friedman (7 Policies),Delay=0,ece_10,8,17.436,0.007806874447284193
+Friedman (6 Models),Delay=0,nll,8,10.714,0.0573485503042952
+Friedman (6 Models),Delay=0,auroc,8,7.714,0.17270079116947387
+Friedman (6 Models),Delay=0,brier,8,9.857,0.07938572652248135
+Friedman (6 Models),Delay=0,ece_10,8,21.929,0.0005402236080051705
+Friedman (5 Adaptive Policies),Delay=14d,nll,8,10.8,0.028906118032720935
+Friedman (5 Adaptive Policies),Delay=14d,auroc,8,23.7,9.173044854097662e-05
