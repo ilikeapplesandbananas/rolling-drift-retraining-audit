@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software or dataset, please cite it as below."
+title: "When Retraining Hurts: Rolling-Window Concept Drift, Label-Delay Regimes, and Adaptation Economics in Production Machine Learning"
+authors:
+  - family-names: Lephoto
+    given-names: Mbesa
+    affiliation: "BSc Information Technology (Software Engineering), Eduvos, Johannesburg, South Africa"
+    email: "con-1522995-q3g8@vossie.net"
+date-released: 2026-12-25
+repository-code: "https://github.com/ilikeapplesandbananas/rolling-drift-retraining-audit"
+url: "https://ilikeapplesandbananas.github.io/rolling-drift-retraining-audit/"
+keywords:
+  - concept drift
+  - streaming machine learning
+  - label delay
+  - retraining economics
+  - production machine learning
+  - selective prediction
